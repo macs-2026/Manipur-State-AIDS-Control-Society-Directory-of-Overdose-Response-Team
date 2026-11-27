@@ -1,4 +1,4 @@
-# OD CRT Contact Directory (GitHub Pages)
+# MACS Overdose Response Team Directory (GitHub Pages)
 
 This repository contains a static, searchable directory created from the supplied Excel workbook.
 
