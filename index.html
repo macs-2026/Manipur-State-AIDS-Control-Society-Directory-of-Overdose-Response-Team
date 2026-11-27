@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="District-wise overdose CRT contact directory">
+  <title>OD CRT Contact Directory</title>
+  <style>
+    :root { --ink:#17233b; --muted:#64748b; --line:#dce4ef; --brand:#174a7e; --bg:#f3f6fa; --white:#fff; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Arial,Helvetica,sans-serif; color:var(--ink); background:var(--bg); }
+    header { background:linear-gradient(120deg,#123b66,#246b91); color:white; padding:30px 18px 25px; }
+    .wrap { max-width:1180px; margin:0 auto; }
+    header h1 { margin:0 0 8px; font-size:clamp(24px,4vw,34px); }
+    header p { margin:0; opacity:.92; line-height:1.5; }
+    main { max-width:1180px; margin:22px auto; padding:0 16px 40px; }
+    .filters { background:white; padding:16px; border:1px solid var(--line); border-radius:14px; box-shadow:0 3px 12px #102a4310; display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; }
+    label { display:block; font-size:12px; font-weight:700; color:#475569; margin:0 0 6px; }
+    input,select { width:100%; padding:12px 11px; border:1px solid #cbd5e1; border-radius:8px; background:white; color:var(--ink); font-size:14px; }
+    input:focus,select:focus { outline:2px solid #9bc5ed; border-color:#397bb5; }
+    .summary { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:14px; margin:16px 2px 12px; }
+    .tablebox { background:white; border:1px solid var(--line); border-radius:12px; overflow:auto; box-shadow:0 3px 12px #102a4310; }
+    table { width:100%; border-collapse:collapse; min-width:850px; }
+    th,td { padding:13px 12px; border-bottom:1px solid #e8edf4; text-align:left; vertical-align:top; font-size:14px; line-height:1.45; }
+    th { background:#edf3f9; color:#294765; font-size:12px; text-transform:uppercase; letter-spacing:.04em; position:sticky; top:0; }
+    tbody tr:hover { background:#f8fbff; }
+    .name { font-weight:700; }
+    .sub { color:var(--muted); font-size:12px; margin-top:3px; }
+    a.phone { display:inline-block; margin:2px 6px 2px 0; color:#145b97; text-decoration:none; white-space:nowrap; }
+    a.phone:hover { text-decoration:underline; }
+    .empty { text-align:center; padding:32px; color:var(--muted); }
+    .footer { text-align:center; color:#718096; font-size:12px; margin:18px 0; line-height:1.5; }
+    @media(max-width:760px) {
+      .filters { grid-template-columns:1fr; }
+      main { margin-top:14px; }
+      header { padding:24px 16px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>OD CRT Contact Directory</h1>
+    <p>District-wise and TI NGO-wise contact information</p>
+  </div>
+</header>
+<main>
+  <section class="filters" aria-label="Directory filters">
+    <div>
+      <label for="search">Search contacts</label>
+      <input id="search" type="search" placeholder="Search by name, area, phone, designation, NGO..." autocomplete="off">
+    </div>
+    <div>
+      <label for="district">District</label>
+      <select id="district"><option value="">All districts</option></select>
+    </div>
+    <div>
+      <label for="ti">TI NGO</label>
+      <select id="ti"><option value="">All TI NGOs</option></select>
+    </div>
+  </section>
+  <div class="summary">
+    <span id="count" aria-live="polite">Loading contacts...</span>
+    <span>Phone numbers are clickable on supported devices.</span>
+  </div>
+  <div class="tablebox">
+    <table>
+      <thead><tr>
+        <th>Sl. No.</th><th>District</th><th>Area / Location</th>
+        <th>Contact Person</th><th>Designation</th><th>TI NGO</th><th>Phone Number(s)</th>
+      </tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+    <div id="empty" class="empty" hidden>No matching contacts found. Try changing the search or filters.</div>
+  </div>
+  <div class="footer">OD CRT Contact Directory · Use the search bar and filters to find a contact.</div>
+</main>
+<script src="contacts.js"></script>
+<script>
+(function () {
+  const data = Array.isArray(window.DIRECTORY_DATA) ? window.DIRECTORY_DATA : [];
+  const search = document.getElementById('search');
+  const district = document.getElementById('district');
+  const ti = document.getElementById('ti');
+  const results = document.getElementById('results');
+  const count = document.getElementById('count');
+  const empty = document.getElementById('empty');
+
+  const uniqueSorted = values => [...new Set(values.filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  uniqueSorted(data.map(x => x.district)).forEach(value => {
+    const option = document.createElement('option'); option.value = value; option.textContent = value; district.appendChild(option);
+  });
+
+  function updateTiOptions() {
+    const selectedDistrict = district.value;
+    const currentTi = ti.value;
+    const options = uniqueSorted(data
+      .filter(x => !selectedDistrict || x.district === selectedDistrict)
+      .map(x => x.ti));
+    ti.innerHTML = '<option value="">All TI NGOs</option>';
+    options.forEach(value => {
+      const option = document.createElement('option'); option.value = value; option.textContent = value; ti.appendChild(option);
+    });
+    if (options.includes(currentTi)) ti.value = currentTi;
+  }
+
+  function phoneLink(number) {
+    if (!number) return '';
+    const safe = String(number).trim();
+    const tel = safe.replace(/[^0-9+]/g, '');
+    return '<a class="phone" href="tel:' + tel + '">' + escapeHtml(safe) + '</a>';
+  }
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[ch]));
+  }
+  function render() {
+    const term = search.value.trim().toLowerCase();
+    const selectedDistrict = district.value;
+    const selectedTi = ti.value;
+    const filtered = data.filter(x => {
+      const matchesDistrict = !selectedDistrict || x.district === selectedDistrict;
+      const matchesTi = !selectedTi || x.ti === selectedTi;
+      const haystack = [x.serial,x.district,x.area,x.contact,x.designation,x.ti,x.phone1,x.phone2].join(' ').toLowerCase();
+      return matchesDistrict && matchesTi && (!term || haystack.includes(term));
+    });
+    results.innerHTML = filtered.map(x => `
+      <tr>
+        <td>${escapeHtml(x.serial)}</td>
+        <td>${escapeHtml(x.district)}</td>
+        <td>${escapeHtml(x.area)}</td>
+        <td><span class="name">${escapeHtml(x.contact)}</span></td>
+        <td>${escapeHtml(x.designation)}</td>
+        <td>${escapeHtml(x.ti)}</td>
+        <td>${phoneLink(x.phone1)}${phoneLink(x.phone2)}</td>
+      </tr>`).join('');
+    count.textContent = `Showing ${filtered.length} of ${data.length} contacts`;
+    empty.hidden = filtered.length !== 0;
+  }
+  district.addEventListener('change', () => { updateTiOptions(); render(); });
+  ti.addEventListener('change', render);
+  search.addEventListener('input', render);
+  updateTiOptions();
+  render();
+})();
+</script>
+</body>
+</html>
